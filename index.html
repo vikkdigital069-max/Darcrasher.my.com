@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DarCrasher</title>
+
+<style>
+body{
+margin:0;
+background:#000;
+color:white;
+font-family:Arial, sans-serif;
+overflow:hidden;
+}
+
+/* CENTER */
+.center{
+display:flex;
+justify-content:center;
+align-items:center;
+flex-direction:column;
+height:100vh;
+}
+
+/* VIDEO BOX */
+.video-box{
+width:85%;
+max-width:420px;
+height:220px;
+border:2px solid #444;
+border-radius:25px;
+overflow:hidden;
+background:#000;
+}
+
+/* LOGIN */
+#loginPage{ display:flex; }
+
+.login-box{
+background:#111;
+padding:30px;
+border-radius:25px;
+width:300px;
+text-align:center;
+}
+
+/* INPUT ICON */
+.input-group{
+position:relative;
+width:100%;
+margin:10px 0;
+}
+
+.input-group input{
+width:100%;
+padding:10px 10px 10px 45px;
+border-radius:10px;
+border:none;
+}
+
+.icon{
+position:absolute;
+left:10px;
+top:50%;
+transform:translateY(-50%);
+width:25px;
+height:25px;
+border-radius:5px;
+}
+
+button{
+padding:10px 20px;
+border:none;
+border-radius:10px;
+background:#222;
+color:white;
+cursor:pointer;
+margin-top:10px;
+width:100%;
+}
+
+#loadingScreen{ display:none; }
+
+#dashboard{
+display:none;
+text-align:center;
+padding-top:30px;
+overflow:auto;
+height:100vh;
+}
+
+.menu-box{
+background:#111;
+margin:20px;
+padding:25px;
+border-radius:25px;
+}
+
+img.logo{
+width:90px;
+border-radius:50%;
+margin-bottom:10px;
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage" class="center">
+<div class="login-box">
+<img src="dar.jpg" class="logo">
+<h2>Login</h2>
+
+<div class="input-group">
+<img src="j1.jpg" class="icon">
+<input id="username" placeholder="Username">
+</div>
+
+<div class="input-group">
+<img src="j2.jpg" class="icon">
+<input id="password" type="password" placeholder="Password">
+</div>
+
+<button onclick="loginUser()">Login</button>
+</div>
+</div>
+
+<!-- LOADING (ADA SUARA) -->
+<div id="loadingScreen" class="center">
+<div class="video-box">
+<video id="loadingVideo" playsinline>
+<source src="secreen.mp4" type="video/mp4">
+</video>
+</div>
+<h1 style="margin-top:30px;">DarCrasher</h1>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+<div class="center" style="height:auto;">
+
+<div class="video-box">
+<video id="dashboardVideo" loop playsinline>
+<source src="secreen.mp4" type="video/mp4">
+</video>
+</div>
+
+<div class="menu-box">
+<h2>Dashboard</h2>
+<p>User: <b id="showUser"></b></p>
+<p>Role: <b id="showRole"></b></p>
+
+<div id="createBox" style="display:none;">
+<h3>Create Account</h3>
+<input id="newUsername" placeholder="Username">
+<input id="newPassword" type="password" placeholder="Password">
+<select id="roleSelect"></select>
+<button onclick="createAccount()">Create Account</button>
+</div>
+
+<button onclick="logoutUser()">Logout</button>
+</div>
+
+</div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+getAuth,
+signInWithEmailAndPassword,
+createUserWithEmailAndPassword,
+onAuthStateChanged,
+signOut
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+import {
+getFirestore,
+doc,
+getDoc,
+setDoc
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyAtAdKssgMj3fQRQGctb_-urnI1UeqzzdQ",
+authDomain: "darcrasher-com-id.firebaseapp.com",
+projectId: "darcrasher-com-id",
+storageBucket: "darcrasher-com-id.firebasestorage.app",
+messagingSenderId: "898480924464",
+appId: "1:898480924464:web:447718a02dbffc20620af5"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// LOGIN
+window.loginUser = async function(){
+const username=document.getElementById("username").value.trim();
+const password=document.getElementById("password").value;
+
+if(!username||!password){
+alert("Isi username & password");
+return;
+}
+
+const email=username+"@darcrasher.com";
+
+try{
+await signInWithEmailAndPassword(auth,email,password);
+}catch(e){
+alert("Login gagal");
+}
+};
+
+// AUTH STATE
+onAuthStateChanged(auth, async(user)=>{
+
+if(user){
+
+document.getElementById("loginPage").style.display="none";
+document.getElementById("loadingScreen").style.display="flex";
+
+const loadingVideo=document.getElementById("loadingVideo");
+loadingVideo.currentTime=0;
+loadingVideo.play();
+
+loadingVideo.onended=async function(){
+
+document.getElementById("loadingScreen").style.display="none";
+document.getElementById("dashboard").style.display="block";
+
+const dashVideo=document.getElementById("dashboardVideo");
+dashVideo.currentTime=0;
+dashVideo.play();
+
+const snap=await getDoc(doc(db,"users",user.uid));
+let role="user";
+if(snap.exists()){ role=snap.data().role; }
+
+document.getElementById("showUser").innerText=user.email.split("@")[0];
+document.getElementById("showRole").innerText=role;
+
+setupPermission(role);
+};
+
+}else{
+document.getElementById("loginPage").style.display="flex";
+document.getElementById("dashboard").style.display="none";
+}
+});
+
+// ROLE SYSTEM
+function setupPermission(role){
+const box=document.getElementById("createBox");
+const select=document.getElementById("roleSelect");
+
+box.style.display="none";
+select.innerHTML="";
+
+if(role==="owner"){
+box.style.display="block";
+select.innerHTML=`
+<option value="admin">Admin</option>
+<option value="reseller">Reseller</option>
+<option value="user">User</option>`;
+}
+else if(role==="admin"){
+box.style.display="block";
+select.innerHTML=`
+<option value="reseller">Reseller</option>
+<option value="user">User</option>`;
+}
+else if(role==="reseller"){
+box.style.display="block";
+select.innerHTML=`<option value="user">User</option>`;
+}
+}
+
+// CREATE ACCOUNT
+window.createAccount=async function(){
+const username=document.getElementById("newUsername").value.trim();
+const password=document.getElementById("newPassword").value;
+const role=document.getElementById("roleSelect").value;
+
+if(!username||!password){
+alert("Isi semua field");
+return;
+}
+
+const email=username+"@darcrasher.com";
+const previousUser=auth.currentUser;
+
+try{
+const userCredential=
+await createUserWithEmailAndPassword(auth,email,password);
+
+await setDoc(doc(db,"users",userCredential.user.uid),{
+role:role
+});
+
+await auth.updateCurrentUser(previousUser);
+
+alert("Account berhasil dibuat");
+}catch(e){
+alert("Error create");
+}
+};
+
+// LOGOUT
+window.logoutUser=async function(){
+await signOut(auth);
+location.reload();
+};
+
+</script>
+
+</body>
+</html>
